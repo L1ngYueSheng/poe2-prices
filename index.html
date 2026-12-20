@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoE2 国际服通货实时物价</title>
+<style>
+:root{color-scheme:dark;--bg:#14110d;--card:#1e1a14;--line:#3a3226;--txt:#e8dfc9;--mut:#a99f86;--gold:#c8a85a;--up:#7bc47f;--down:#e07a6a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+header{padding:16px;max-width:900px;margin:auto}
+h1{font-size:20px;margin:0 0 6px;color:var(--gold)}
+.meta{color:var(--mut);font-size:13px;line-height:1.7}
+.controls{position:sticky;top:0;background:var(--bg);padding:10px 16px;max-width:900px;margin:auto;display:flex;gap:8px;flex-wrap:wrap;z-index:2}
+input,select{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:15px}
+input{flex:1;min-width:160px}
+main{max-width:900px;margin:auto;padding:0 16px 40px}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;cursor:pointer}
+.row img{width:36px;height:36px;object-fit:contain}
+.name{flex:1;min-width:0}.name b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name span{color:var(--mut);font-size:12px}
+.price{text-align:right}.price b{color:var(--gold)}
+.price span{display:block;color:var(--mut);font-size:12px}
+.up{color:var(--up)}.down{color:var(--down)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:420px;width:100%}
+.box h2{margin:0 0 12px;font-size:18px}
+.box input{width:100%;margin-bottom:12px}
+.box p{margin:6px 0}
+button{background:var(--gold);border:0;border-radius:8px;padding:9px 18px;font-size:15px;cursor:pointer}
+footer{max-width:900px;margin:auto;padding:0 16px 30px;color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>⚔️ PoE2 国际服通货实时物价</h1>
+<div class="meta" id="meta">加载中…</div>
+</header>
+<div class="controls">
+<input id="q" type="search" placeholder="搜索通货（中文/英文）">
+<select id="cat"><option value="">全部分类</option></select>
+<select id="sort">
+<option value="price-desc">价格 高→低</option>
+<option value="price-asc">价格 低→高</option>
+<option value="change-desc">7日涨幅</option>
+<option value="change-asc">7日跌幅</option>
+</select>
+</div>
+<main id="list"></main>
+<footer>数据来源 poe.ninja 游戏内通货交易所，每小时自动更新。价格统一换算为崇高石，仅供参考。</footer>
+<div id="modal"><div class="box">
+<h2 id="mTitle"></h2>
+<label>数量 <input id="mQty" type="number" value="1" min="0" step="any"></label>
+<p id="mOut"></p>
+<button onclick="document.getElementById('modal').style.display='none'">关闭</button>
+</div></div>
+<script>
+let DATA=null,current=null;
+const fmt=n=>n==null?'—':(Math.abs(n)>=100?n.toFixed(1):Math.abs(n)>=1?n.toFixed(2):n.toFixed(4));
+async function load(){
+  const r=await fetch('data.json?t='+Date.now());
+  DATA=await r.json();
+  const t=new Date(DATA.updatedAt);
+  document.getElementById('meta').innerHTML=
+    `赛季：${DATA.league}　共 ${DATA.count} 种通货<br>`+
+    `1 神圣石 ≈ <b>${fmt(DATA.divineInExalted)}</b> 崇高石　1 混沌石 ≈ <b>${fmt(DATA.chaosInExalted)}</b> 崇高石<br>`+
+    `数据更新：${t.toLocaleString('zh-CN')}`;
+  const cats=[...new Map(DATA.items.map(i=>[i.category,i.categoryZh])).entries()];
+  const sel=document.getElementById('cat');
+  cats.forEach(([v,z])=>{const o=document.createElement('option');o.value=v;o.textContent=z;sel.appendChild(o);});
+  render();
+}
+function render(){
+  const q=document.getElementById('q').value.trim().toLowerCase();
+  const cat=document.getElementById('cat').value;
+  const sort=document.getElementById('sort').value;
+  let items=DATA.items.filter(i=>(!cat||i.category===cat)&&
+    (!q||i.name.toLowerCase().includes(q)||(i.nameZh&&i.nameZh.includes(q))));
+  const key={ 'price-desc':(a,b)=>b.exalted-a.exalted,'price-asc':(a,b)=>a.exalted-b.exalted,
+    'change-desc':(a,b)=>(b.change7d??-1e9)-(a.change7d??-1e9),
+    'change-asc':(a,b)=>(a.change7d??1e9)-(b.change7d??1e9)}[sort];
+  items.sort(key);
+  document.getElementById('list').innerHTML=items.map(i=>{
+    const c=i.change7d==null?'':`<span class="${i.change7d>=0?'up':'down'}">${i.change7d>=0?'+':''}${i.change7d.toFixed(1)}%</span>`;
+    return `<div class="row" data-id="${i.id}" data-cat="${i.category}">
+      ${i.icon?`<img loading="lazy" src="${i.icon}" alt="">`:''}
+      <div class="name"><b>${i.nameZh||i.name}</b><span>${i.nameZh?i.name+' · ':''}${i.categoryZh}</span></div>
+      <div class="price"><b>${fmt(i.exalted)} 崇高</b><span>≈ ${fmt(i.divine)} 神圣 ${c}</span></div></div>`;
+  }).join('')||'<p style="color:var(--mut)">没有匹配的通货</p>';
+  document.querySelectorAll('.row').forEach(el=>el.onclick=()=>{
+    current=DATA.items.find(i=>i.id===el.dataset.id&&i.category===el.dataset.cat);
+    document.getElementById('mTitle').textContent=(current.nameZh||current.name)+' × 换算';
+    document.getElementById('mQty').value=1;calc();
+    document.getElementById('modal').style.display='flex';
+  });
+}
+function calc(){
+  if(!current)return;
+  const n=parseFloat(document.getElementById('mQty').value)||0;
+  const ex=n*current.exalted;
+  document.getElementById('mOut').innerHTML=
+    `= <b>${fmt(ex)}</b> 崇高石<br>≈ <b>${fmt(ex/DATA.divineInExalted)}</b> 神圣石<br>≈ <b>${fmt(ex/DATA.chaosInExalted)}</b> 混沌石`;
+}
+document.getElementById('mQty').oninput=calc;
+['q','cat','sort'].forEach(id=>document.getElementById(id).addEventListener('input',render));
+load().catch(e=>document.getElementById('meta').textContent='数据加载失败：'+e);
+</script>
+</body>
+</html>
