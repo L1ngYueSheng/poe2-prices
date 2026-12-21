@@ -5,40 +5,182 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PoE2 国际服通货实时物价</title>
 <style>
-:root{color-scheme:dark;--bg:#14110d;--card:#1e1a14;--line:#3a3226;--txt:#e8dfc9;--mut:#a99f86;--gold:#c8a85a;--up:#7bc47f;--down:#e07a6a}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-header{padding:16px;max-width:900px;margin:auto}
+:root{color-scheme:dark;--bg:#14110d;--card:#1e1a14;--card2:#17130e;--line:#3a3226;--txt:#e8dfc9;--mut:#a99f86;--gold:#c8a85a;--gold-soft:rgba(200,168,90,.12);--up:#7bc47f;--down:#e07a6a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+header{padding:16px 16px 10px;max-width:900px;margin:auto}
 h1{font-size:20px;margin:0 0 6px;color:var(--gold)}
 .meta{color:var(--mut);font-size:13px;line-height:1.7}
-.controls{position:sticky;top:0;background:var(--bg);padding:10px 16px;max-width:900px;margin:auto;display:flex;gap:8px;flex-wrap:wrap;z-index:2}
+.tnum{font-variant-numeric:tabular-nums}
+
+/* converter card */
+.conv-wrap{max-width:900px;margin:0 auto 4px;padding:0 16px}
+.conv{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.conv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.conv-head b{font-size:15px;color:var(--gold)}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.preset{
+  background:#261f16;color:var(--txt);border:1px solid #4a3a20;border-radius:999px;
+  padding:4px 10px;font-size:12px;cursor:pointer;transition:border-color .15s,background-color .15s,color .15s
+}
+.preset:hover{border-color:var(--gold);color:var(--gold)}
+.preset.on{background:var(--gold-soft);border-color:var(--gold);color:var(--gold);font-weight:600}
+
+.conv-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}
+.field label{display:block;font-size:12px;color:var(--mut);margin-bottom:4px}
+.mid-col{display:flex;flex-direction:column;align-items:center;gap:6px}
+.qty-wrap{width:110px}
+.qty-wrap input{width:100%;text-align:center;font-variant-numeric:tabular-nums;padding:8px 8px}
+.swap-btn{
+  background:#261f16;color:var(--gold);border:1px solid #4a3a20;border-radius:8px;
+  width:100%;min-height:34px;padding:4px 10px;font-size:14px;font-weight:600;cursor:pointer;
+  transition:border-color .15s,background-color .15s
+}
+.swap-btn:hover{border-color:var(--gold);background:var(--gold-soft)}
+
+/* searchable picker */
+.picker{position:relative}
+.picker-box{
+  display:flex;align-items:center;gap:8px;background:var(--card2);
+  border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-height:42px;
+  transition:border-color .15s
+}
+.picker-box:focus-within{border-color:var(--gold)}
+.picker-box img{width:26px;height:26px;object-fit:contain;flex:none}
+.picker-box img[src=""]{display:none}
+.picker-box input{
+  flex:1;min-width:0;border:0;background:transparent;color:var(--txt);
+  padding:4px 0;font-size:14px;outline:none
+}
+.picker-box .chev{color:var(--mut);font-size:11px;flex:none;pointer-events:none}
+.dd{
+  position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;
+  background:#1b1711;border:1px solid #4a3a20;border-radius:10px;
+  max-height:260px;overflow-y:auto;box-shadow:0 12px 28px rgba(0,0,0,.55);display:none
+}
+.dd.open{display:block}
+.dd-item{
+  display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;
+  border-bottom:1px dashed #2a2319;font-size:13px
+}
+.dd-item:last-child{border-bottom:0}
+.dd-item:hover,.dd-item.act{background:#2a2217}
+.dd-item img{width:24px;height:24px;object-fit:contain;flex:none}
+.dd-item .di-n{flex:1;min-width:0}
+.dd-item .di-n b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd-item .di-n span{display:block;color:var(--mut);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd-item .di-p{color:var(--gold);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dd-empty{padding:12px;color:var(--mut);font-size:12.5px;text-align:center}
+
+/* converter result */
+.conv-res{
+  margin-top:12px;background:var(--card2);border:1px solid #2e271d;border-radius:10px;
+  padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap
+}
+.conv-main{min-width:0;flex:1}
+.ratio-lbl{font-size:12px;color:var(--mut)}
+.ratio-val{font-size:24px;font-weight:700;color:var(--gold);line-height:1.2;margin:2px 0;font-variant-numeric:tabular-nums;word-break:break-word}
+.ratio-val span{font-size:14px;font-weight:500;color:var(--txt)}
+.conv-detail{font-size:13px;color:var(--txt);margin-top:4px;font-variant-numeric:tabular-nums}
+.conv-sub{font-size:12px;color:var(--mut);margin-top:3px;font-variant-numeric:tabular-nums}
+.copy-btn{
+  background:transparent;color:var(--gold);border:1px solid var(--gold);border-radius:8px;
+  padding:6px 12px;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:background-color .15s
+}
+.copy-btn:hover{background:var(--gold-soft)}
+
+/* original list styles */
+.controls{position:sticky;top:0;background:var(--bg);padding:10px 16px;max-width:900px;margin:auto;display:flex;gap:8px;flex-wrap:wrap;z-index:5}
 input,select{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:15px}
-input{flex:1;min-width:160px}
+.controls input{flex:1;min-width:160px}
 main{max-width:900px;margin:auto;padding:0 16px 40px}
-.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;cursor:pointer}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;cursor:pointer;transition:border-color .15s}
+.row:hover{border-color:#5a492e}
 .row img{width:36px;height:36px;object-fit:contain}
 .name{flex:1;min-width:0}.name b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .name span{color:var(--mut);font-size:12px}
-.price{text-align:right}.price b{color:var(--gold)}
+.price{text-align:right;font-variant-numeric:tabular-nums}.price b{color:var(--gold)}
 .price span{display:block;color:var(--mut);font-size:12px}
 .up{color:var(--up)}.down{color:var(--down)}
-#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:16px}
+
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:420px;width:100%}
 .box h2{margin:0 0 12px;font-size:18px}
 .box input{width:100%;margin-bottom:12px}
-.box p{margin:6px 0}
-button{background:var(--gold);border:0;border-radius:8px;padding:9px 18px;font-size:15px;cursor:pointer}
+.box p{margin:6px 0;font-variant-numeric:tabular-nums}
+.m-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button.pri{background:var(--gold);color:#14100c;font-weight:600;border:0;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer}
+button.sec{background:transparent;color:var(--gold);border:1px solid var(--gold);border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer}
 footer{max-width:900px;margin:auto;padding:0 16px 30px;color:var(--mut);font-size:12px}
 .poe2nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .poe2nav a{color:#e8dcc3;text-decoration:none;border:1px solid #4a3a20;border-radius:20px;padding:6px 16px;font-size:14px;background:#2a2114}
 .poe2nav a.on{background:#c8a24a;color:#14100c;font-weight:700;border-color:#c8a24a}
+
+@media (max-width:640px){
+  .conv-grid{grid-template-columns:1fr;gap:8px}
+  .mid-col{flex-direction:row;width:100%}
+  .qty-wrap{flex:1;width:auto}
+  .swap-btn{width:auto;padding:8px 14px}
+  .ratio-val{font-size:21px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none !important;scroll-behavior:auto !important}
+}
 </style>
 </head>
 <body>
 <header>
-<nav class="poe2nav"><a href="https://l1ngyuesheng.github.io/poe2-price-check/">装备查价</a><a href="https://l1ngyuesheng.github.io/poe2-prices/" class=on>通货物价</a><a href="https://l1ngyuesheng.github.io/poe2-names/">简繁对照</a></nav>
+<nav class="poe2nav"><a href="https://l1ngyuesheng.github.io/poe2-price-check/">装备查价</a><a href="https://l1ngyuesheng.github.io/poe2-prices/" class="on">通货物价</a><a href="https://l1ngyuesheng.github.io/poe2-names/">简繁对照</a></nav>
 <h1>⚔️ PoE2 国际服通货实时物价</h1>
-<div class="meta" id="meta">加载中…</div>
+<div class="meta tnum" id="meta">加载中…</div>
 </header>
+
+<section class="conv-wrap" aria-label="自定义通货换算">
+<div class="conv" id="convCard">
+<div class="conv-head">
+<b>自定义通货换算</b>
+<div class="presets" id="presets">
+<button type="button" class="preset" data-from="chaos" data-to="mirror">混沌 ⇄ 魔镜</button>
+<button type="button" class="preset" data-from="divine" data-to="exalted">神圣 ⇄ 崇高</button>
+<button type="button" class="preset" data-from="divine" data-to="chaos">神圣 ⇄ 混沌</button>
+<button type="button" class="preset" data-from="mirror" data-to="divine">魔镜 ⇄ 神圣</button>
+</div>
+</div>
+<div class="conv-grid">
+<div class="field">
+<label for="fromInput">源通货（支持中/英文搜索）</label>
+<div class="picker" id="fromPicker">
+<div class="picker-box"><img id="fromIcon" src="" alt=""><input id="fromInput" type="text" placeholder="搜索通货…" autocomplete="off"><span class="chev">▾</span></div>
+<div class="dd" id="fromDD"></div>
+</div>
+</div>
+<div class="mid-col">
+<div class="field qty-wrap">
+<label for="convQty" style="text-align:center">数量</label>
+<input id="convQty" type="number" value="1" min="0" step="any">
+</div>
+<button type="button" class="swap-btn" id="swapBtn" title="互换源通货与目标通货">⇄ 互换</button>
+</div>
+<div class="field">
+<label for="toInput">目标通货（支持中/英文搜索）</label>
+<div class="picker" id="toPicker">
+<div class="picker-box"><img id="toIcon" src="" alt=""><input id="toInput" type="text" placeholder="搜索通货…" autocomplete="off"><span class="chev">▾</span></div>
+<div class="dd" id="toDD"></div>
+</div>
+</div>
+</div>
+<div class="conv-res" id="convRes">
+<div class="conv-main">
+<div class="ratio-lbl" id="ratioLbl">实时兑换比例</div>
+<div class="ratio-val" id="ratioVal">加载中…</div>
+<div class="conv-detail" id="convDetail"></div>
+<div class="conv-sub" id="convSub"></div>
+</div>
+<button type="button" class="copy-btn" id="copyRatioBtn">复制比例</button>
+</div>
+</div>
+</section>
+
 <div class="controls">
 <input id="q" type="search" placeholder="搜索通货（中文/英文）">
 <select id="cat"><option value="">全部分类</option></select>
@@ -55,52 +197,245 @@ footer{max-width:900px;margin:auto;padding:0 16px 30px;color:var(--mut);font-siz
 <h2 id="mTitle"></h2>
 <label>数量 <input id="mQty" type="number" value="1" min="0" step="any"></label>
 <p id="mOut"></p>
-<button onclick="document.getElementById('modal').style.display='none'">关闭</button>
+<div class="m-actions">
+<button type="button" class="sec" id="mSetFrom">设为源通货</button>
+<button type="button" class="sec" id="mSetTo">设为目标通货</button>
+<button type="button" class="pri" id="mClose">关闭</button>
+</div>
 </div></div>
 <script>
-let DATA=null,current=null;
+"use strict";
+let DATA=null,current=null,fromItem=null,toItem=null;
 const SS='poe2prices_state';
-function saveState(){try{sessionStorage.setItem(SS,JSON.stringify({q:document.getElementById('q').value,cat:document.getElementById('cat').value,sort:document.getElementById('sort').value,modal:current&&document.getElementById('modal').style.display==='flex'?{id:current.id,cat:current.category,qty:document.getElementById('mQty').value}:null}))}catch(e){}}
+const HOT_IDS=['mirror','divine','chaos','exalted','annul','vaal','chance','alch','regal','gcp','artificers'];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const itemKey=it=>it?it.category+'::'+it.id:'';
+const labelOf=it=>it?(it.nameZh||it.name):'';
+const findByKey=k=>DATA?DATA.items.find(i=>itemKey(i)===k):null;
+const findById=id=>{
+  if(!DATA)return null;
+  return DATA.items.find(i=>i.id===id&&i.category==='Currency')||DATA.items.find(i=>i.id===id)||null;
+};
+
+function fmt(n){
+  if(n==null||!isFinite(n))return '—';
+  const a=Math.abs(n);
+  return a>=100?n.toFixed(1):a>=1?n.toFixed(2):n.toFixed(4);
+}
+function fmtSmart(n){
+  if(n==null||!isFinite(n))return '—';
+  if(n===0)return '0';
+  const a=Math.abs(n);
+  if(a>=1000)return n.toLocaleString('en-US',{maximumFractionDigits:1});
+  if(a>=100)return n.toFixed(1).replace(/\.0$/,'');
+  if(a>=1)return n.toFixed(2).replace(/\.?0+$/,'');
+  // 极小数保留 4 位有效数字，避免科学计数法与截成 0.0000
+  const fixed=n.toPrecision(4);
+  if(/e/i.test(fixed)){
+    const dec=Math.min(10,Math.max(4,-Math.floor(Math.log10(a))+3));
+    return n.toFixed(dec).replace(/0+$/,'').replace(/\.$/,'');
+  }
+  return fixed.replace(/(\.\d*?[1-9])0+$/,'$1').replace(/\.0+$/,'');
+}
+function calcRatioPair(a,b){
+  if(!a||!b||!a.exalted||!b.exalted)return null;
+  const r=a.exalted/b.exalted; // 1 a = r b
+  const inv=b.exalted/a.exalted; // 1 b = inv a
+  if(a.exalted<b.exalted){
+    return {left:inv,right:1,r,inv,text:fmtSmart(inv)+' : 1',desc:fmtSmart(inv)+' '+labelOf(a)+' : 1 '+labelOf(b)};
+  }
+  return {left:1,right:r,r,inv,text:'1 : '+fmtSmart(r),desc:'1 '+labelOf(a)+' : '+fmtSmart(r)+' '+labelOf(b)};
+}
+
+function saveState(){
+  try{
+    sessionStorage.setItem(SS,JSON.stringify({
+      q:document.getElementById('q').value,
+      cat:document.getElementById('cat').value,
+      sort:document.getElementById('sort').value,
+      fromKey:itemKey(fromItem),
+      toKey:itemKey(toItem),
+      qty:document.getElementById('convQty').value,
+      modal:current&&document.getElementById('modal').style.display==='flex'?{id:current.id,cat:current.category,qty:document.getElementById('mQty').value}:null
+    }));
+  }catch(e){}
+}
 function loadState(){try{return JSON.parse(sessionStorage.getItem(SS)||'null')}catch(e){return null}}
-const fmt=n=>n==null?'—':(Math.abs(n)>=100?n.toFixed(1):Math.abs(n)>=1?n.toFixed(2):n.toFixed(4));
+
+/* ---------- 可搜索通货选择器 ---------- */
+function setupPicker(side){
+  const input=document.getElementById(side+'Input');
+  const icon=document.getElementById(side+'Icon');
+  const dd=document.getElementById(side+'DD');
+  let matches=[], actIdx=-1;
+
+  function syncDisplay(){
+    const it=side==='from'?fromItem:toItem;
+    input.value=it?labelOf(it):'';
+    icon.src=it&&it.icon?it.icon:'';
+  }
+  function getMatches(term){
+    if(!DATA)return [];
+    const t=term.trim().toLowerCase();
+    if(!t){
+      const hot=[];
+      HOT_IDS.forEach(id=>{const it=findById(id);if(it&&!hot.includes(it))hot.push(it)});
+      const rest=DATA.items.filter(i=>!hot.includes(i)).sort((a,b)=>b.exalted-a.exalted).slice(0,24);
+      return hot.concat(rest);
+    }
+    return DATA.items.filter(i=>
+      (i.nameZh&&i.nameZh.toLowerCase().includes(t))||
+      i.name.toLowerCase().includes(t)||
+      i.id.toLowerCase().includes(t)
+    ).sort((a,b)=>{
+      const az=(a.nameZh||'').toLowerCase(), bz=(b.nameZh||'').toLowerCase();
+      const an=a.name.toLowerCase(), bn=b.name.toLowerCase();
+      const aExact=(az===t||an===t)?0:(az.startsWith(t)||an.startsWith(t))?1:2;
+      const bExact=(bz===t||bn===t)?0:(bz.startsWith(t)||bn.startsWith(t))?1:2;
+      return aExact-bExact||b.exalted-a.exalted;
+    }).slice(0,40);
+  }
+  function renderDD(term){
+    matches=getMatches(term);
+    actIdx=matches.length?0:-1;
+    if(!matches.length){
+      dd.innerHTML='<div class="dd-empty">没找到匹配的通货</div>';
+      return;
+    }
+    dd.innerHTML=matches.map((i,idx)=>
+      `<div class="dd-item${idx===actIdx?' act':''}" data-idx="${idx}">`+
+      (i.icon?`<img loading="lazy" src="${esc(i.icon)}" alt="">`:'<span style="width:24px;flex:none"></span>')+
+      `<div class="di-n"><b>${esc(labelOf(i))}</b><span>${esc(i.nameZh?i.name+' · ':'')}${esc(i.categoryZh)}</span></div>`+
+      `<div class="di-p">${fmtSmart(i.exalted)} 崇高</div></div>`
+    ).join('');
+    dd.querySelectorAll('.dd-item').forEach(el=>{
+      el.addEventListener('mousedown',e=>{e.preventDefault();choose(matches[+el.dataset.idx])});
+    });
+  }
+  function open(){
+    renderDD('');
+    dd.classList.add('open');
+  }
+  function close(){
+    dd.classList.remove('open');
+    syncDisplay();
+  }
+  function choose(it){
+    if(!it)return;
+    if(side==='from')fromItem=it;else toItem=it;
+    syncDisplay();
+    dd.classList.remove('open');
+    updateConv();
+    saveState();
+  }
+  function highlight(){
+    dd.querySelectorAll('.dd-item').forEach((el,i)=>el.classList.toggle('act',i===actIdx));
+    const cur=dd.querySelector('.dd-item.act');
+    if(cur)cur.scrollIntoView({block:'nearest'});
+  }
+  input.addEventListener('focus',()=>{input.select();open()});
+  input.addEventListener('input',()=>{dd.classList.add('open');renderDD(input.value)});
+  input.addEventListener('blur',()=>setTimeout(close,120));
+  input.addEventListener('keydown',e=>{
+    if(!dd.classList.contains('open')&&(e.key==='ArrowDown'||e.key==='ArrowUp')){open();return}
+    if(e.key==='ArrowDown'){e.preventDefault();if(matches.length){actIdx=(actIdx+1)%matches.length;highlight()}}
+    else if(e.key==='ArrowUp'){e.preventDefault();if(matches.length){actIdx=(actIdx-1+matches.length)%matches.length;highlight()}}
+    else if(e.key==='Enter'){if(dd.classList.contains('open')&&actIdx>=0){e.preventDefault();choose(matches[actIdx]);input.blur()}}
+    else if(e.key==='Escape'){dd.classList.remove('open');syncDisplay();input.blur()}
+  });
+  return {syncDisplay};
+}
+let fromPicker=null, toPicker=null;
+
+function updateConv(){
+  const lbl=document.getElementById('ratioLbl');
+  const val=document.getElementById('ratioVal');
+  const det=document.getElementById('convDetail');
+  const sub=document.getElementById('convSub');
+  if(!fromItem||!toItem){val.textContent='请选择通货';det.textContent='';sub.textContent='';return}
+  const pair=calcRatioPair(fromItem,toItem);
+  if(!pair){val.textContent='缺少价格数据';det.textContent='';sub.textContent='';return}
+  const fn=labelOf(fromItem), tn=labelOf(toItem);
+  const qty=Math.max(0,parseFloat(document.getElementById('convQty').value)||0);
+  const outQty=qty*pair.r;
+  const exTotal=qty*fromItem.exalted;
+
+  lbl.textContent='实时兑换比例（'+fn+' : '+tn+'）';
+  val.innerHTML=esc(pair.text)+' <span>'+esc(pair.left===1?'（1 '+fn+' : '+fmtSmart(pair.right)+' '+tn+'）':'（'+fmtSmart(pair.left)+' '+fn+' : 1 '+tn+'）')+'</span>';
+  if(qty!==1){
+    det.innerHTML='<b>'+fmtSmart(qty)+'</b> '+esc(fn)+' ≈ <b>'+fmtSmart(outQty)+'</b> '+esc(tn)+
+      ' <span style="color:var(--mut)">（总价 ≈ '+fmtSmart(exTotal)+' 崇高 / '+fmtSmart(exTotal/DATA.divineInExalted)+' 神圣）</span>';
+  }else{
+    det.innerHTML='<b>1</b> '+esc(fn)+' ≈ <b>'+fmtSmart(pair.r)+'</b> '+esc(tn)+
+      ' &nbsp;·&nbsp; <b>1</b> '+esc(tn)+' ≈ <b>'+fmtSmart(pair.inv)+'</b> '+esc(fn);
+  }
+  sub.textContent='基准价：'+fn+' '+fmtSmart(fromItem.exalted)+' 崇高 · '+tn+' '+fmtSmart(toItem.exalted)+' 崇高';
+  document.querySelectorAll('.preset').forEach(b=>{
+    const f=b.dataset.from, t=b.dataset.to;
+    const match=(fromItem.id===f&&toItem.id===t)||(fromItem.id===t&&toItem.id===f);
+    b.classList.toggle('on',match);
+  });
+}
+
 async function load(){
   const r=await fetch('data.json?t='+Date.now());
   DATA=await r.json();
   const t=new Date(DATA.updatedAt);
   document.getElementById('meta').innerHTML=
-    `赛季：${DATA.league}　共 ${DATA.count} 种通货<br>`+
+    `赛季：${esc(DATA.league)}　共 ${DATA.count} 种通货<br>`+
     `1 神圣石 ≈ <b>${fmt(DATA.divineInExalted)}</b> 崇高石　1 混沌石 ≈ <b>${fmt(DATA.chaosInExalted)}</b> 崇高石<br>`+
-    `数据更新：${t.toLocaleString('zh-CN')}`;
+    `数据更新：${esc(t.toLocaleString('zh-CN'))}`;
   const cats=[...new Map(DATA.items.map(i=>[i.category,i.categoryZh])).entries()];
   const sel=document.getElementById('cat');
   cats.forEach(([v,z])=>{const o=document.createElement('option');o.value=v;o.textContent=z;sel.appendChild(o);});
   const st=loadState();
-  if(st){document.getElementById('q').value=st.q||'';sel.value=st.cat||'';document.getElementById('sort').value=st.sort||'price-desc';}
+  if(st){
+    document.getElementById('q').value=st.q||'';
+    sel.value=st.cat||'';
+    document.getElementById('sort').value=st.sort||'price-desc';
+    if(st.qty!=null&&st.qty!=='')document.getElementById('convQty').value=st.qty;
+  }
+  fromItem=(st&&st.fromKey&&findByKey(st.fromKey))||findById('chaos')||DATA.items[0];
+  toItem=(st&&st.toKey&&findByKey(st.toKey))||findById('mirror')||DATA.items[1]||DATA.items[0];
+  fromPicker.syncDisplay();
+  toPicker.syncDisplay();
+  updateConv();
   render();
-  if(st&&st.modal){const it=DATA.items.find(i=>i.id===st.modal.id&&i.category===st.modal.cat);
-    if(it){current=it;document.getElementById('mTitle').textContent=(it.nameZh||it.name)+' × 换算';
-    document.getElementById('mQty').value=st.modal.qty||1;calc();document.getElementById('modal').style.display='flex';}}
+  if(st&&st.modal){
+    const it=DATA.items.find(i=>i.id===st.modal.id&&i.category===st.modal.cat);
+    if(it){
+      current=it;
+      document.getElementById('mTitle').textContent=labelOf(it)+' × 换算';
+      document.getElementById('mQty').value=st.modal.qty||1;
+      calc();
+      document.getElementById('modal').style.display='flex';
+    }
+  }
 }
+
 function render(){
   const q=document.getElementById('q').value.trim().toLowerCase();
   const cat=document.getElementById('cat').value;
   const sort=document.getElementById('sort').value;
   let items=DATA.items.filter(i=>(!cat||i.category===cat)&&
     (!q||i.name.toLowerCase().includes(q)||(i.nameZh&&i.nameZh.includes(q))));
-  const key={ 'price-desc':(a,b)=>b.exalted-a.exalted,'price-asc':(a,b)=>a.exalted-b.exalted,
+  const key={
+    'price-desc':(a,b)=>b.exalted-a.exalted,
+    'price-asc':(a,b)=>a.exalted-b.exalted,
     'change-desc':(a,b)=>(b.change7d??-1e9)-(a.change7d??-1e9),
-    'change-asc':(a,b)=>(a.change7d??1e9)-(b.change7d??1e9)}[sort];
+    'change-asc':(a,b)=>(a.change7d??1e9)-(b.change7d??1e9)
+  }[sort];
   items.sort(key);
   document.getElementById('list').innerHTML=items.map(i=>{
     const c=i.change7d==null?'':`<span class="${i.change7d>=0?'up':'down'}">${i.change7d>=0?'+':''}${i.change7d.toFixed(1)}%</span>`;
-    return `<div class="row" data-id="${i.id}" data-cat="${i.category}">
-      ${i.icon?`<img loading="lazy" src="${i.icon}" alt="">`:''}
-      <div class="name"><b>${i.nameZh||i.name}</b><span>${i.nameZh?i.name+' · ':''}${i.categoryZh}</span></div>
-      <div class="price"><b>${fmt(i.exalted)} 崇高</b><span>≈ ${fmt(i.divine)} 神圣 ${c}</span></div></div>`;
+    return `<div class="row" data-id="${esc(i.id)}" data-cat="${esc(i.category)}">`+
+      (i.icon?`<img loading="lazy" src="${esc(i.icon)}" alt="">`:'')+
+      `<div class="name"><b>${esc(labelOf(i))}</b><span>${esc(i.nameZh?i.name+' · ':'')}${esc(i.categoryZh)}</span></div>`+
+      `<div class="price"><b>${fmt(i.exalted)} 崇高</b><span>≈ ${fmt(i.divine)} 神圣 ${c}</span></div></div>`;
   }).join('')||'<p style="color:var(--mut)">没有匹配的通货</p>';
   document.querySelectorAll('.row').forEach(el=>el.onclick=()=>{
     current=DATA.items.find(i=>i.id===el.dataset.id&&i.category===el.dataset.cat);
-    document.getElementById('mTitle').textContent=(current.nameZh||current.name)+' × 换算';
+    document.getElementById('mTitle').textContent=labelOf(current)+' × 换算';
     document.getElementById('mQty').value=1;calc();
     document.getElementById('modal').style.display='flex';saveState();
   });
@@ -110,11 +445,57 @@ function calc(){
   const n=parseFloat(document.getElementById('mQty').value)||0;
   const ex=n*current.exalted;
   document.getElementById('mOut').innerHTML=
-    `= <b>${fmt(ex)}</b> 崇高石<br>≈ <b>${fmt(ex/DATA.divineInExalted)}</b> 神圣石<br>≈ <b>${fmt(ex/DATA.chaosInExalted)}</b> 混沌石`;
+    `= <b>${fmtSmart(ex)}</b> 崇高石<br>≈ <b>${fmtSmart(ex/DATA.divineInExalted)}</b> 神圣石<br>≈ <b>${fmtSmart(ex/DATA.chaosInExalted)}</b> 混沌石`;
 }
+
+fromPicker=setupPicker('from');
+toPicker=setupPicker('to');
+document.getElementById('convQty').addEventListener('input',()=>{updateConv();saveState()});
+document.getElementById('swapBtn').addEventListener('click',()=>{
+  const tmp=fromItem;fromItem=toItem;toItem=tmp;
+  fromPicker.syncDisplay();toPicker.syncDisplay();
+  updateConv();saveState();
+});
+document.querySelectorAll('.preset').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const f=findById(b.dataset.from), t=findById(b.dataset.to);
+    if(!f||!t)return;
+    fromItem=f;toItem=t;
+    fromPicker.syncDisplay();toPicker.syncDisplay();
+    updateConv();saveState();
+  });
+});
+document.getElementById('copyRatioBtn').addEventListener('click',async()=>{
+  const pair=calcRatioPair(fromItem,toItem);
+  if(!pair)return;
+  const btn=document.getElementById('copyRatioBtn');
+  try{
+    await navigator.clipboard.writeText(pair.desc);
+    btn.textContent='已复制';
+    setTimeout(()=>btn.textContent='复制比例',1400);
+  }catch(e){
+    btn.textContent='复制失败';
+    setTimeout(()=>btn.textContent='复制比例',1400);
+  }
+});
 document.getElementById('mQty').oninput=()=>{calc();saveState()};
+document.getElementById('mClose').addEventListener('click',()=>{document.getElementById('modal').style.display='none';saveState()});
+document.getElementById('mSetFrom').addEventListener('click',()=>{
+  if(!current)return;
+  fromItem=current;fromPicker.syncDisplay();updateConv();
+  document.getElementById('modal').style.display='none';saveState();
+  document.getElementById('convCard').scrollIntoView({behavior:'smooth',block:'center'});
+});
+document.getElementById('mSetTo').addEventListener('click',()=>{
+  if(!current)return;
+  toItem=current;toPicker.syncDisplay();updateConv();
+  document.getElementById('modal').style.display='none';saveState();
+  document.getElementById('convCard').scrollIntoView({behavior:'smooth',block:'center'});
+});
 ['q','cat','sort'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{render();saveState()}));
-document.querySelector('#modal button').addEventListener('click',()=>setTimeout(saveState,0));
+document.getElementById('modal').addEventListener('click',e=>{
+  if(e.target.id==='modal'){e.target.style.display='none';saveState()}
+});
 load().catch(e=>document.getElementById('meta').textContent='数据加载失败：'+e);
 </script>
 </body>
