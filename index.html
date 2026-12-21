@@ -28,10 +28,14 @@ main{max-width:900px;margin:auto;padding:0 16px 40px}
 .box p{margin:6px 0}
 button{background:var(--gold);border:0;border-radius:8px;padding:9px 18px;font-size:15px;cursor:pointer}
 footer{max-width:900px;margin:auto;padding:0 16px 30px;color:var(--mut);font-size:12px}
+.poe2nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.poe2nav a{color:#e8dcc3;text-decoration:none;border:1px solid #4a3a20;border-radius:20px;padding:6px 16px;font-size:14px;background:#2a2114}
+.poe2nav a.on{background:#c8a24a;color:#14100c;font-weight:700;border-color:#c8a24a}
 </style>
 </head>
 <body>
 <header>
+<nav class="poe2nav"><a href="https://l1ngyuesheng.github.io/poe2-price-check/">装备查价</a><a href="https://l1ngyuesheng.github.io/poe2-prices/" class=on>通货物价</a><a href="https://l1ngyuesheng.github.io/poe2-names/">简繁对照</a></nav>
 <h1>⚔️ PoE2 国际服通货实时物价</h1>
 <div class="meta" id="meta">加载中…</div>
 </header>
@@ -55,6 +59,9 @@ footer{max-width:900px;margin:auto;padding:0 16px 30px;color:var(--mut);font-siz
 </div></div>
 <script>
 let DATA=null,current=null;
+const SS='poe2prices_state';
+function saveState(){try{sessionStorage.setItem(SS,JSON.stringify({q:document.getElementById('q').value,cat:document.getElementById('cat').value,sort:document.getElementById('sort').value,modal:current&&document.getElementById('modal').style.display==='flex'?{id:current.id,cat:current.category,qty:document.getElementById('mQty').value}:null}))}catch(e){}}
+function loadState(){try{return JSON.parse(sessionStorage.getItem(SS)||'null')}catch(e){return null}}
 const fmt=n=>n==null?'—':(Math.abs(n)>=100?n.toFixed(1):Math.abs(n)>=1?n.toFixed(2):n.toFixed(4));
 async function load(){
   const r=await fetch('data.json?t='+Date.now());
@@ -67,7 +74,12 @@ async function load(){
   const cats=[...new Map(DATA.items.map(i=>[i.category,i.categoryZh])).entries()];
   const sel=document.getElementById('cat');
   cats.forEach(([v,z])=>{const o=document.createElement('option');o.value=v;o.textContent=z;sel.appendChild(o);});
+  const st=loadState();
+  if(st){document.getElementById('q').value=st.q||'';sel.value=st.cat||'';document.getElementById('sort').value=st.sort||'price-desc';}
   render();
+  if(st&&st.modal){const it=DATA.items.find(i=>i.id===st.modal.id&&i.category===st.modal.cat);
+    if(it){current=it;document.getElementById('mTitle').textContent=(it.nameZh||it.name)+' × 换算';
+    document.getElementById('mQty').value=st.modal.qty||1;calc();document.getElementById('modal').style.display='flex';}}
 }
 function render(){
   const q=document.getElementById('q').value.trim().toLowerCase();
@@ -90,7 +102,7 @@ function render(){
     current=DATA.items.find(i=>i.id===el.dataset.id&&i.category===el.dataset.cat);
     document.getElementById('mTitle').textContent=(current.nameZh||current.name)+' × 换算';
     document.getElementById('mQty').value=1;calc();
-    document.getElementById('modal').style.display='flex';
+    document.getElementById('modal').style.display='flex';saveState();
   });
 }
 function calc(){
@@ -100,8 +112,9 @@ function calc(){
   document.getElementById('mOut').innerHTML=
     `= <b>${fmt(ex)}</b> 崇高石<br>≈ <b>${fmt(ex/DATA.divineInExalted)}</b> 神圣石<br>≈ <b>${fmt(ex/DATA.chaosInExalted)}</b> 混沌石`;
 }
-document.getElementById('mQty').oninput=calc;
-['q','cat','sort'].forEach(id=>document.getElementById(id).addEventListener('input',render));
+document.getElementById('mQty').oninput=()=>{calc();saveState()};
+['q','cat','sort'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{render();saveState()}));
+document.querySelector('#modal button').addEventListener('click',()=>setTimeout(saveState,0));
 load().catch(e=>document.getElementById('meta').textContent='数据加载失败：'+e);
 </script>
 </body>
